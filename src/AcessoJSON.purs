@@ -5,28 +5,22 @@ import Prelude
 import Data.Argonaut.Core (Json, toArray)
 import Data.Argonaut.Decode (class DecodeJson, decodeJson, (.:))
 import Data.Argonaut.Parser (jsonParser)
-import Data.Either (Either(Left, Right))
+import Data.Either (Either(Left, Right), either, hush)
 import Data.List (List, fromFoldable, mapMaybe)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 
 
 
 -- Dados
 
 
+type JsonDecodeError = String
 newtype Moeda = Moeda Number
 
 data Lancamento = Lancamento {
       valor :: Moeda -- Se > 0, é uma entrada, senao é uma saída
     , pago :: Boolean
     , data :: String
-}
-
-novoLancamento :: Number -> Lancamento
-novoLancamento valor = Lancamento {
-      valor: Moeda valor
-    , pago: true
-    , data: "2021-01-01"
 }
 
 instance decodeJsonLancamento :: DecodeJson Lancamento where
@@ -40,7 +34,13 @@ instance decodeJsonLancamento :: DecodeJson Lancamento where
 instance decodeJsonMoeda :: DecodeJson Moeda where
   decodeJson json = Moeda <$> decodeJson json
 
-type JsonDecodeError = String
+
+novoLancamento :: Number -> Lancamento
+novoLancamento valor = Lancamento {
+      valor: Moeda valor
+    , pago: true
+    , data: "2021-01-01"
+}
 
 -- TODO: Convert to -> Lancamento
 parseLancamento :: String -> Either JsonDecodeError Lancamento
@@ -60,20 +60,31 @@ parseJSONLancamento json = case decodeJson json of
 parseJSONLancamentos :: Array Json -> List Lancamento
 parseJSONLancamentos json = mapMaybe parseJSONLancamento (fromFoldable json)
 
-parseJSONList :: String -> Maybe Json
-parseJSONList str = case jsonParser str of
-    Right json -> Just json
-    Left _ -> Nothing
-
-parseFinal :: Maybe Json -> List Lancamento
-parseFinal (Just json) = case toArray json of
+parseFinal :: Either JsonDecodeError Json -> List Lancamento
+parseFinal (Right json) = case toArray json of
   Just arr -> parseJSONLancamentos arr
   Nothing -> (fromFoldable [])
-parseFinal Nothing = (fromFoldable [])
+parseFinal (Left _) = (fromFoldable [])
 
 parseStringFinal :: String -> List Lancamento
-parseStringFinal = parseFinal <$> parseJSONList
+parseStringFinal = parseFinal <$> jsonParser
 
+-- parse0 :: String -> Either JsonDecodeError (List Lancamento)
+-- parse0 str = do
+--     p0 <- jsonParser str
+--     p1 <- toArray p0
+--     p3 <- fromFoldable p1
+--     p4 <- parseJSONLancamentos p3
+--     -- p4 <- fromFoldable <$> map decodeJson p3
+--     pure p4
+
+
+parseLancamentos :: String -> Either JsonDecodeError (Array Lancamento)
+parseLancamentos str = case jsonParser str of
+  Left err -> Left $ "Failed to parse JSON: " <> err
+  Right json -> case decodeJson json of
+    Left err -> Left $ "Failed to decode Lancamento: " <> (show err)
+    Right lancamentos -> Right lancamentos
 
 
 instance Show Moeda where
@@ -81,9 +92,4 @@ instance Show Moeda where
 
 instance Show Lancamento where
   show (Lancamento l) = "Lancamento" <> " " <> (show l.valor)
-
-newtype Lancamentos = List Lancamento
-
-instance showListLancamento :: Show Lancamentos where
-  show list = show $ list
 
