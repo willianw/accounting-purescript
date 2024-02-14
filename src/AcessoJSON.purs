@@ -14,6 +14,10 @@ import Data.Maybe (Maybe(..), maybe)
 -- Dados
 
 
+-- class DecodeJson a => JSONAcesso a where
+--   parseJSON :: Json -> Maybe a
+
+
 type JsonDecodeError = String
 newtype Moeda = Moeda Number
 
@@ -69,14 +73,6 @@ parseFinal (Left _) = (fromFoldable [])
 parseStringFinal :: String -> List Lancamento
 parseStringFinal = parseFinal <$> jsonParser
 
--- parse0 :: String -> Either JsonDecodeError (List Lancamento)
--- parse0 str = do
---     p0 <- jsonParser str
---     p1 <- toArray p0
---     p3 <- fromFoldable p1
---     p4 <- parseJSONLancamentos p3
---     -- p4 <- fromFoldable <$> map decodeJson p3
---     pure p4
 
 
 parseLancamentos :: String -> Either JsonDecodeError (Array Lancamento)
@@ -86,6 +82,15 @@ parseLancamentos str = case jsonParser str of
     Left err -> Left $ "Failed to decode Lancamento: " <> (show err)
     Right lancamentos -> Right lancamentos
 
+
+-- TODO: Generalizar para tipos
+parse0 :: forall a. DecodeJson a => String -> Either JsonDecodeError (Array a)
+parse0 str = case jsonParser str of
+  Left err -> Left $ "Erro de Sintaxe JSON: " <> err
+  Right json -> case decodeJson json of
+    Left err -> Left $ "Erro de Parsing JSON " <> (show err)
+    Right lancamentos -> Right lancamentos
+ 
 
 instance Show Moeda where
   show (Moeda m) = show m
