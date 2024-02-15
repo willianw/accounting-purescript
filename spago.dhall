@@ -12,9 +12,12 @@ to generate this file without the comments in this block.
 -}
 { name = "my-project"
 , dependencies =
-  [ "argonaut"
+  [ "aff"
+  , "argonaut"
   , "argonaut-codecs"
+  , "argonaut-core"
   , "arrays"
+  , "bifunctors"
   , "console"
   , "datetime"
   , "effect"
@@ -22,7 +25,9 @@ to generate this file without the comments in this block.
   , "foldable-traversable"
   , "lists"
   , "maybe"
+  , "newtype"
   , "prelude"
+  , "spec"
   , "typelevel"
   ]
 , packages = ./packages.dhall
