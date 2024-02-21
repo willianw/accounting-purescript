@@ -40,14 +40,6 @@ newtype Bem = Bem {
 }
 derive instance newtypeBem :: Newtype Bem _
 
--- type FinanceiroSummary = {
---   entradas :: List Entrada,
---   saidas :: List Saida,
---   orcamentos :: List Orcamento,
---   materiaisEntrada :: List EntradaMaterial,
---   materiaisSaida :: List SaidaMasterial,
---   bens :: List Bem }
-
 type FluxoCaixa = {
   data :: String,
   saldo :: Number,
@@ -74,13 +66,3 @@ fc lancamentos =
   in
     parciais
 
-
-
--- Test example
-ls :: Array Lancamento
-ls = Lancamento <$> [
-  {valor: 300.00, data: "2022-01-02"},
-  {valor: 150.00, data: "2022-01-01"},
-  {valor: 200.00, data: "2022-01-02"},
-  {valor: 100.00, data: "2022-01-02"}
-]

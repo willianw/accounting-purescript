@@ -27,7 +27,9 @@ to generate this file without the comments in this block.
   , "maybe"
   , "newtype"
   , "prelude"
+  , "record"
   , "spec"
+  , "tuples"
   , "typelevel"
   ]
 , packages = ./packages.dhall
