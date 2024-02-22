@@ -1,28 +1,53 @@
 module Contabil where
 
 import Prelude
-
-import Data.Ord (comparing)
 import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
 import Data.Array.NonEmpty (NonEmptyArray, toArray)
+import Data.Argonaut.Decode (class DecodeJson, decodeJson, (.:))
+import Data.Argonaut.Encode (class EncodeJson)
+import Data.Argonaut.Parser (jsonParser)
 import Data.Foldable (sum)
-import Data.Newtype (class Newtype, wrap, unwrap)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Maybe (Maybe)
-import Data.Show (class Show, show)
+import Data.Newtype (class Newtype, wrap, unwrap)
+import Data.Ord (comparing)
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Effect.Console (log)
 import Record (get)
 
+
+class CampoContabil a where
+  receitaBruta :: a -> Number
+  custos :: a -> Number
+  descontos :: a -> Number
+  cancelamentos :: a -> Number
+
+
 newtype Lancamento = Lancamento {
   valor :: Number,
-  data :: String
-  }
-derive instance newtypeLancamento :: Newtype Lancamento _
-
+  data :: String,
+  pago :: Boolean
+}
 type Entrada = Lancamento
 type Saida = Lancamento --  & { grupoPlano :: Maybe GrupoPlano }
+derive instance newtypeLancamento :: Newtype Lancamento _
+instance Show Lancamento where
+  show (Lancamento l) = "Lanç." <> " " <> (show l.valor)
+instance decodeJsonLancamento :: DecodeJson Lancamento where
+  decodeJson json = do
+    obj <- decodeJson json
+    valor <- obj .: "valor"
+    pago <- obj .: "pago"
+    pure $ Lancamento { valor: valor, pago, data: "2021-01-01"}
+instance campoContabilLancamento :: CampoContabil Lancamento where
+  receitaBruta (Lancamento l) = case l.pago of
+    true -> l.valor
+    false -> 0.0
+  custos (Lancamento l) = 0.0
+  descontos (Lancamento l) = 0.0
+  cancelamentos (Lancamento l) = 0.0
+
 
 newtype Tratamento = Tratamento {
   maoObra :: Number,
@@ -39,6 +64,7 @@ newtype Bem = Bem {
   movel :: Boolean
 }
 derive instance newtypeBem :: Newtype Bem _
+
 
 type FluxoCaixa = {
   data :: String,
@@ -65,4 +91,5 @@ fc lancamentos =
     parciais = map adicionarAcumulado zipAcumulados
   in
     parciais
+
 
