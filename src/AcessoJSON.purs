@@ -9,31 +9,13 @@ import Data.Either (Either(Left, Right), either, hush)
 import Data.List (List, fromFoldable, mapMaybe)
 import Data.Maybe (Maybe(..), maybe)
 
+import Contabil(
+  Lancamento(..)
+)
 
-
--- Dados
-
-
--- class DecodeJson a => JSONAcesso a where
---   parseJSON :: Json -> Maybe a
-
-
-type JsonDecodeError = String
 newtype Moeda = Moeda Number
 
-data Lancamento = Lancamento {
-      valor :: Moeda -- Se > 0, é uma entrada, senao é uma saída
-    , pago :: Boolean
-    , data :: String
-}
-
-instance decodeJsonLancamento :: DecodeJson Lancamento where
-  decodeJson json = do
-    obj <- decodeJson json
-    valor <- obj .: "valor"
-    pago <- obj .: "pago"
-    pure $ Lancamento { valor: Moeda valor, pago, data: "2021-01-01"}
-
+type JsonDecodeError = String
 
 instance decodeJsonMoeda :: DecodeJson Moeda where
   decodeJson json = Moeda <$> decodeJson json
@@ -41,7 +23,7 @@ instance decodeJsonMoeda :: DecodeJson Moeda where
 
 novoLancamento :: Number -> Lancamento
 novoLancamento valor = Lancamento {
-      valor: Moeda valor
+      valor: valor
     , pago: true
     , data: "2021-01-01"
 }
@@ -95,6 +77,19 @@ parse0 str = case jsonParser str of
 instance Show Moeda where
   show (Moeda m) = show m
 
-instance Show Lancamento where
-  show (Lancamento l) = "Lancamento" <> " " <> (show l.valor)
 
+entradasJson :: String
+entradasJson = """
+[
+  {
+    "valor": 100.0,
+    "pago": true,
+    "data": "2021-01-01"
+  },
+  {
+    "valor": 200.0,
+    "pago": true,
+    "data": "2021-01-01"
+  }
+]
+"""

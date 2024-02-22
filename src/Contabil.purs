@@ -73,11 +73,13 @@ type FluxoCaixa = {
 }
 
 -- Fluxo de Caixa
-fc :: Array Lancamento -> Array FluxoCaixa
-fc lancamentos =
+fc :: Array Lancamento -> Array Lancamento -> Array FluxoCaixa
+fc entradas saidas =
   let
-    lancamentos_records = map unwrap lancamentos
-    agrupados = groupAllBy (comparing _.data) lancamentos_records
+    entradasL = map (\(Lancamento l) -> l) entradas
+    saidasL = map (\(Lancamento l) -> l{valor = -l.valor}) saidas
+    lancamentosRecords = entradasL <> saidasL
+    agrupados = groupAllBy (comparing _.data) lancamentosRecords
     groupDate g = {
       data: fromMaybe "" (head (map _.data g)),
       saldo: (sum (map _.valor g)),

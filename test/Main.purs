@@ -23,16 +23,24 @@ import Contabil(
 
 entradas :: Array Entrada
 entradas = Lancamento <$> [
-  {valor: 300.00, data: "2022-01-02"},
-  {valor: 150.00, data: "2022-01-01"},
-  {valor: 200.00, data: "2022-01-02"},
-  {valor: 100.00, data: "2022-01-02"}
+  {valor: 300.00, data: "2022-01-02", pago: true},
+  {valor: 150.00, data: "2022-01-01", pago: true},
+  {valor: 200.00, data: "2022-01-02", pago: true},
+  {valor: 100.00, data: "2022-01-02", pago: true}
+]
+
+saidas :: Array Saida
+saidas = Lancamento <$> [
+  {valor: 10.00, data: "2022-01-02", pago: true},
+  {valor: 20.00, data: "2022-01-01", pago: true},
+  {valor: 30.00, data: "2022-01-02", pago: true},
+  {valor: 40.00, data: "2022-01-02", pago: true}
 ]
 
 fluxoCaixaEsperado :: Array FluxoCaixa
 fluxoCaixaEsperado = [
-  {data: "2022-01-01", acumulado: 150.00, saldo: 150.00},
-  {data: "2022-01-02", acumulado: 750.00, saldo: 600.00}
+  {data: "2022-01-01", acumulado: 130.00, saldo: 130.00},
+  {data: "2022-01-02", acumulado: 650.00, saldo: 520.00}
 ]
 
 
@@ -42,7 +50,7 @@ main = launchAff_ $ runSpec [consoleReporter] do
   -- log "🍝"
   describe "Faz o básico" do
     it "fluxo de caixa" do
-      fc entradas `shouldEqual` fluxoCaixaEsperado
+      fc entradas saidas `shouldEqual` fluxoCaixaEsperado
   describe "purescript-spec" do
     describe "Attributes" do
       it "awesome" do
