@@ -66,8 +66,8 @@ parseLancamentos str = case jsonParser str of
 
 
 -- TODO: Generalizar para tipos
-parse0 :: forall a. DecodeJson a => String -> Either JsonDecodeError (Array a)
-parse0 str = case jsonParser str of
+parse :: forall a. DecodeJson a => String -> Either JsonDecodeError (Array a)
+parse str = case jsonParser str of
   Left err -> Left $ "Erro de Sintaxe JSON: " <> err
   Right json -> case decodeJson json of
     Left err -> Left $ "Erro de Parsing JSON " <> (show err)
@@ -76,20 +76,3 @@ parse0 str = case jsonParser str of
 
 instance Show Moeda where
   show (Moeda m) = show m
-
-
-entradasJson :: String
-entradasJson = """
-[
-  {
-    "valor": 100.0,
-    "pago": true,
-    "data": "2021-01-01"
-  },
-  {
-    "valor": 200.0,
-    "pago": true,
-    "data": "2021-01-01"
-  }
-]
-"""
