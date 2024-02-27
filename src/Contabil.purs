@@ -9,21 +9,13 @@ import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip
 import Data.Array.NonEmpty (NonEmptyArray, toArray)
 import Data.Date (Date, canonicalDate, day, exactDate, month, year)
 import Data.Either (fromRight)
-import Data.Enum (succ)
 import Data.Foldable (sum)
-import Data.Formatter.DateTime (Formatter, parseFormatString, unformat, format)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Maybe (Maybe)
 import Data.Newtype (class Newtype, wrap, unwrap)
-import Data.Ord (comparing)
-import Data.Profunctor (dimap)
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
-import Effect.AVar (status)
 import Effect.Console (log)
-import Effect.Now (nowDate, nowTime)
-import Partial.Unsafe (unsafePartial)
-import Record (get)
 
 
 class CampoContabil a where

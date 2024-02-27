@@ -99,7 +99,7 @@ in  upstream
 -------------------------------
 -}
 let upstream =
-      https://github.com/purescript/package-sets/releases/download/psc-0.15.14-20240204/packages.dhall
-        sha256:119b1878b0e58588b1aeed790038f66bc144dc7f8ad2dae0963e0ec35fddc5a5
+      https://github.com/purescript/package-sets/releases/download/psc-0.15.15-20240227/packages.dhall
+        sha256:c7277495e91420d68f25847492335600016b74353f12f5916bc58684b1e8eecc
 
 in  upstream
