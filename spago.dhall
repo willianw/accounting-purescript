@@ -1,7 +1,6 @@
 { name = "contabil"
 , dependencies =
   [ "aff"
-  , "argonaut"
   , "argonaut-codecs"
   , "argonaut-core"
   , "arrays"
@@ -11,6 +10,7 @@
   , "either"
   , "foldable-traversable"
   , "httpurple"
+  , "integers"
   , "lists"
   , "maybe"
   , "newtype"
