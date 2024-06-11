@@ -17,31 +17,27 @@ class Accounting a where
   sellPrice :: a -> Value
 
 
-data Transaction = Transaction String Number
-data CashIn = CashIn Transaction
-data CashOut = CashOut Transaction
+data Transaction = CashIn String Number | CashOut String Number
 
 
-value :: Transaction -> Value
-value (Transaction _ v) = v
+transactionDate :: Transaction -> String
+transactionDate (CashIn d _) = d
+transactionDate (CashOut d _) = d
 
-
-
-data Sale = Sale CashIn CashOut
 
 
 type ResumoFinanceiroInput = {
-  cashesIn :: Array CashIn,
-  cashesOut :: Array CashOut,
+  cashesIn :: Array Transaction,
+  cashesOut :: Array Transaction,
   date :: String
 }
 
 
 type ResumoFinanceiroOutput = {
-  shortTermCashIn :: Array CashIn,
-  shortTermCashOut :: Array CashOut,
-  longTermCashIn :: Array CashIn,
-  longTermCashOut :: Array CashOut,
+  shortTermCashIn :: Array Transaction,
+  shortTermCashOut :: Array Transaction,
+  longTermCashIn :: Array Transaction,
+  longTermCashOut :: Array Transaction,
 
   grossRevenue :: Number,
   discounts :: Number,
@@ -66,9 +62,9 @@ resumoFinanceiro {
   } = let oneYearAfter = "2022-01-01" -- TODO: Implement as function of date
       
   in {
-  shortTermCashIn: filter (\c -> cashBeforeDate c date) cashesIn,
+  shortTermCashIn: filter (\c -> transactionDate c < date) cashesIn,
   -- shortTermCashIn: [CashIn $ Transaction "Entrada curto prazo" 1000.0],
-  shortTermCashOut: [CashOut $ Transaction "Saida curto prazo" 100.0],
+  shortTermCashOut: [CashOut "Saida curto prazo" 100.0],
   longTermCashIn: [],
   longTermCashOut: [],
   grossRevenue: 0.0,
@@ -87,25 +83,25 @@ resumoFinanceiro {
 
 transactionsInTest :: Array Transaction
 transactionsInTest = [
-  Transaction "2021-01-01" 100.0,
-  Transaction "2021-01-02" 200.0,
-  Transaction "2021-01-03" 300.0,
-  Transaction "2021-01-04" 400.0
+  CashIn "2021-01-01" 100.0,
+  CashIn "2021-01-02" 200.0,
+  CashIn "2021-01-03" 300.0,
+  CashIn "2021-01-04" 400.0
 ]
 
 transactionsOutTest :: Array Transaction
 transactionsOutTest = [
-  Transaction "2021-01-01" 100.0,
-  Transaction "2021-01-02" 200.0,
-  Transaction "2021-01-03" 300.0,
-  Transaction "2021-01-04" 400.0
+  CashOut "2021-01-01" 100.0,
+  CashOut "2021-01-02" 200.0,
+  CashOut "2021-01-03" 300.0,
+  CashOut "2021-01-04" 400.0
 ]
 
-cashesInTest :: Array CashIn
-cashesInTest = map CashIn $ transactionsInTest
+cashesInTest :: Array Transaction
+cashesInTest = transactionsInTest
 
-cashesOutTest :: Array CashOut
-cashesOutTest = map CashOut $ transactionsOutTest
+cashesOutTest :: Array Transaction
+cashesOutTest = transactionsOutTest
 
 resumoFinanceiroTest :: ResumoFinanceiroOutput
 resumoFinanceiroTest = resumoFinanceiro {
