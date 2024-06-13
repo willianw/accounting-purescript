@@ -3,6 +3,7 @@ module Accounting where
 import Prelude
 
 import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
+import Data.Foldable (sum)
 
 type Value = Number -- | Value Number | Percent Number
 --   deriving (Generic, Show)
@@ -16,17 +17,23 @@ class Accounting a where
   markup :: a -> Percent
   sellPrice :: a -> Value
 
+data TransactionStatus = Unpaid | Paid | Cancelled
+derive instance eqTransactionStatus :: Eq TransactionStatus
+-- derive instance ordTransactionStatus :: Ord TransactionStatus
+-- derive instance showTransactionStatus :: Show TransactionStatus
 
-data Transaction = CashIn String Number | CashOut String Number
+data TransactionWay = CashIn | CashOut
+derive instance eqTransactionWay :: Eq TransactionWay
 
 
-transactionDate :: Transaction -> String
-transactionDate (CashIn d _) = d
-transactionDate (CashOut d _) = d
-
-transactionValue :: Transaction -> Number
-transactionValue (CashIn _ v) = v
-transactionValue (CashOut _ v) = v
+type Transaction = {
+  id :: String,
+  date :: String,
+  value :: Number,
+  discount :: Number,
+  status :: TransactionStatus,
+  way :: TransactionWay
+}
 
 
 type ResumoFinanceiroInput = {
@@ -65,39 +72,38 @@ resumoFinanceiro {
   } = let oneYearAfter = "2022-01-01" -- TODO: Implement as function of date
       
   in {
-  shortTermCashIn:  filter (\t -> transactionDate t <  date) cashesIn,
-  shortTermCashOut: filter (\t -> transactionDate t <  date) cashesOut,
-  longTermCashIn:   filter (\t -> transactionDate t >= date) cashesIn,
-  longTermCashOut:  filter (\t -> transactionDate t >= date) cashesOut,
+  shortTermCashIn:  filter (\t -> t.date <  oneYearAfter) cashesIn,
+  shortTermCashOut: filter (\t -> t.date <  oneYearAfter) cashesOut,
+  longTermCashIn:   filter (\t -> t.date >= oneYearAfter) cashesIn,
+  longTermCashOut:  filter (\t -> t.date >= oneYearAfter) cashesOut,
 
-  grossRevenue: sum $ map (\t -> transactionValue t) cashesIn,
-  discounts: 0.0,
-  costs: 0.0,
-  cancellations: 0.0,
+  grossRevenue: sum $ map (_.value) (filter (\t -> t.status /= Cancelled) cashesIn),
+  discounts: sum $ map (_.discount) (filter (\t -> t.status /= Cancelled) cashesIn),
+  costs: sum $ map (_.value) (filter (\t -> t.status /= Cancelled) cashesOut),
+  cancellations: sum $ map (_.value) (filter (\t -> t.status == Cancelled) cashesIn),
   interestRates: 0.0,
   operatingProfit: 0.0,
   netRevenue: 0.0,
-
   --   fluxoCaixa :: Array FluxoCaixa,
 
   inventoryValue: 0.0 -- Valor R$ do estoque (atual)
-}
+  }
 
 
 transactionsInTest :: Array Transaction
 transactionsInTest = [
-  CashIn "2021-01-01" 100.0,
-  CashIn "2021-01-02" 200.0,
-  CashIn "2021-01-03" 300.0,
-  CashIn "2021-01-04" 400.0
+  {id: "", date: "2021-01-01", value: 100.0, discount: 0.0, status: Paid, way: CashIn},
+  {id: "", date: "2021-01-02", value: 200.0, discount: 0.0, status: Paid, way: CashIn},
+  {id: "", date: "2021-01-03", value: 300.0, discount: 0.0, status: Paid, way: CashIn},
+  {id: "", date: "2021-01-04", value: 400.0, discount: 0.0, status: Paid, way: CashIn}
 ]
 
 transactionsOutTest :: Array Transaction
 transactionsOutTest = [
-  CashOut "2021-01-01" 100.0,
-  CashOut "2021-01-02" 200.0,
-  CashOut "2021-01-03" 300.0,
-  CashOut "2021-01-04" 400.0
+  {id: "", date: "2021-01-01", value: 10.0, discount: 0.0, status: Paid, way: CashOut},
+  {id: "", date: "2021-01-02", value: 20.0, discount: 0.0, status: Paid, way: CashOut},
+  {id: "", date: "2021-01-03", value: 30.0, discount: 0.0, status: Paid, way: CashOut},
+  {id: "", date: "2021-01-04", value: 40.0, discount: 0.0, status: Paid, way: CashOut}
 ]
 
 cashesInTest :: Array Transaction
