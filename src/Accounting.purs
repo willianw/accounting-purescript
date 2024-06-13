@@ -24,6 +24,9 @@ transactionDate :: Transaction -> String
 transactionDate (CashIn d _) = d
 transactionDate (CashOut d _) = d
 
+transactionValue :: Transaction -> Number
+transactionValue (CashIn _ v) = v
+transactionValue (CashOut _ v) = v
 
 
 type ResumoFinanceiroInput = {
@@ -62,12 +65,12 @@ resumoFinanceiro {
   } = let oneYearAfter = "2022-01-01" -- TODO: Implement as function of date
       
   in {
-  shortTermCashIn: filter (\c -> transactionDate c < date) cashesIn,
-  -- shortTermCashIn: [CashIn $ Transaction "Entrada curto prazo" 1000.0],
-  shortTermCashOut: [CashOut "Saida curto prazo" 100.0],
-  longTermCashIn: [],
-  longTermCashOut: [],
-  grossRevenue: 0.0,
+  shortTermCashIn:  filter (\t -> transactionDate t <  date) cashesIn,
+  shortTermCashOut: filter (\t -> transactionDate t <  date) cashesOut,
+  longTermCashIn:   filter (\t -> transactionDate t >= date) cashesIn,
+  longTermCashOut:  filter (\t -> transactionDate t >= date) cashesOut,
+
+  grossRevenue: sum $ map (\t -> transactionValue t) cashesIn,
   discounts: 0.0,
   costs: 0.0,
   cancellations: 0.0,
