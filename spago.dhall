@@ -16,6 +16,7 @@
   , "newtype"
   , "prelude"
   , "spec"
+  , "strings"
   , "tuples"
   ]
 , packages = ./packages.dhall

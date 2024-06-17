@@ -1,14 +1,10 @@
 module Utils where
 
-import Data.Array
-import Data.Maybe
 import Prelude
-
+import Data.Maybe
 import Data.Int (fromString, rem, round, toNumber)
-import Data.Maybe (Maybe(..))
-import Data.Either (Either(..))
 import Data.String (Pattern(..), joinWith, split)
-import Data.Date (adjust, Year)
+import Data.Array (all, filter, replicate, snoc, (..))
 
 
 type Value = Number
@@ -85,20 +81,28 @@ oneYearAfter dateStr =
   let
     parts = split (Pattern "-") dateStr
   in
-    case (map fromString parts) of
-      [Just year, Just month, Just day] -> joinWith "-" [show (year + 1), show month, show day]
+    case parts of
+      [y, m, d] -> 
+        case (fromString y) of
+          Just year -> joinWith "-" [show (year + 1), m, d]
+          Nothing -> dateStr
       _ -> dateStr
 
+oneYearAfterTest :: String
+oneYearAfterTest = oneYearAfter "2021-01-01"
 
-oneYearAfter :: String -> String
-oneYearAfter dateStr =
-  let
-    parsedDate = fromString dateStr
-  in
-    case parsedDate of
-      Right date -> 
-        let
-          incrementedDate = adjust (Year toEnum 1) date
-        in
-          format "YYYY-MM-DD" incrementedDate
-      Left _ -> dateStr
+
+-- oneYearAfter :: String -> String
+-- oneYearAfter dateStr =
+--   let
+--     parsedDate = parseDate dateStr
+--   in
+--     case parsedDate of
+--       Just date -> 
+--         let
+--           nextYear = succ $ year date
+--           dateNextYear = canonicalDate nextYear (month date) (day date)
+--         in
+--           -- format "YYYY-MM-DD" dateNextYear
+--           show dateNextYear
+--       Nothing -> dateStr
