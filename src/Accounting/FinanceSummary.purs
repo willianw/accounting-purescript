@@ -5,37 +5,16 @@ import Prelude
 import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
 import Data.Foldable (sum)
 import Data.Generic.Rep (class Generic)
-import Matematica (cost)
 
-type Value = Number -- | Value Number | Percent Number
---   deriving (Generic, Show)
-type Percent = Number
---   deriving (Generic, Show)
+import Accounting.Transaction
+import Accounting.Values
+
 
 class Accounting a where
   revenue :: a -> Value
   profit :: a -> Value -- Raw profit
   markup :: a -> Percent
   sellPrice :: a -> Value
-
-data TransactionStatus = Unpaid | Paid | Cancelled
-derive instance eqTransactionStatus :: Eq TransactionStatus
--- derive instance ordTransactionStatus :: Ord TransactionStatus
--- derive instance showTransactionStatus :: Show TransactionStatus
-
-data TransactionWay = CashIn | CashOut
-derive instance eqTransactionWay :: Eq TransactionWay
-
-
-type Transaction = {
-  id :: String,
-  date :: String,
-  value :: Number,
-  discount :: Number,
-  interestRates :: Number, -- Estimated
-  status :: TransactionStatus,
-  way :: TransactionWay
-}
 
 
 type Service = { -- Or Product
