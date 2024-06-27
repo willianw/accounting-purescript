@@ -1,6 +1,7 @@
 module Accounting.Serializer (
-  Serializer,
-  View
+  class Serializer,
+  serializer,
+  makeViewTest
   ) where
 
 import Prelude
@@ -16,30 +17,32 @@ import Data.Function.Uncurried (Fn3, runFn3)
 import Data.Either (Either(..))
 
 
-type Serializer a = Foreign -> Except (NonEmptyList ForeignError) a
+-- type Serializer a = Foreign -> Except (NonEmptyList ForeignError) a
 
-type View = Foreign -> Foreign
+class Serializer a where
+  serializer :: Foreign -> Except (NonEmptyList ForeignError) a
+  -- transform :: forall b. (a -> b)
 
-view :: forall a b. Serializer a -> (a -> b) -> Foreign -> Foreign
-view serializer f input = case runExcept (serializer input) of
+
+makeView :: forall a b. Serializer a => (a -> b) -> Foreign -> Foreign
+makeView transform input = case runExcept (serializer input) of
   Left err -> unsafeToForeign $ { error: "Decoding error: " <> show err }
-  Right val -> unsafeToForeign $ f val
-
+  Right val -> unsafeToForeign $ transform val
 
 
 -- Testing
 
-type TypeTest = { x :: Number, y :: Number }
+type TypeTestRecord = { x :: Number, y :: Number }
+data TypeTest = TypeTest TypeTestRecord
 
-typeTestSerializer :: Serializer Point
-typeTestSerializer value = do
-  x <- value ! "x" >>= readNumber
-  y <- value ! "y" >>= readNumber
-  pure { x, y }
+instance Serializer TypeTest where
+  serializer value = do
+    x <- value ! "x" >>= readNumber
+    y <- value ! "y" >>= readNumber
+    pure $ TypeTest { x, y }
+  
+transformTest :: TypeTest -> TypeTestRecord
+transformTest (TypeTest { x, y }) = { x: y, y: x }
 
--- Could be Point -> a
-t :: Point -> Point
-t { x, y } = {x: y, y: x}
-
-makeView1 :: View
-makeView1 = makeView readPoint t
+makeViewTest :: Foreign -> Foreign
+makeViewTest = makeView transformTest
