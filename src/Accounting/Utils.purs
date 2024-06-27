@@ -1,4 +1,4 @@
-module Utils where
+module Accounting.Utils where
 
 import Prelude
 import Data.Maybe
@@ -33,6 +33,7 @@ profit price cost = price - cost
 sellPrice :: Value -> Value -> Value
 sellPrice cost markup = cost * (1.0 + markup)
 
+
 -- | Divide um valor total em parcelas iguais, resolvendo dizimas de centavos
 -- | ```purs
 -- | > split 100.0 3
@@ -52,7 +53,6 @@ splitInstallmentTest = splitInstallment 100.0 3
 
 profitMargin :: Value -> Value -> Value
 profitMargin price cost = (profit price cost) / cost
-
 
 profitMarginTest ∷ Number
 profitMarginTest = profitMargin 20.0 16.0

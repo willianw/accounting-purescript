@@ -57,3 +57,5 @@ instance encodeJsonTransaction :: EncodeJson TransactionData where
     jsonEmptyObject
 
 
+netProfit :: Transaction -> Number
+netProfit t = t.value * (1.0 - t.interestRates) - t.discount

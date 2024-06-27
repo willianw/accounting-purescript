@@ -1,4 +1,4 @@
-module Accounting where
+module Accounting.FinanceSummary where
 
 import Prelude
 
