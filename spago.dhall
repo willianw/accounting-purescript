@@ -12,15 +12,16 @@
   , "foreign"
   , "foreign-object"
   , "functions"
-  , "transformers"
   , "httpurple"
   , "integers"
   , "lists"
   , "maybe"
   , "newtype"
+  , "ordered-collections"
   , "prelude"
   , "spec"
   , "strings"
+  , "transformers"
   , "tuples"
   ]
 , packages = ./packages.dhall
