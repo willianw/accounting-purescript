@@ -2,15 +2,15 @@ module Main where
 
 import HTTPurple
 import Prelude hiding ((/))
-import Views
 
-import Data.Argonaut.Core (Json)
-import Data.Argonaut.Decode (decodeJson)
+import Accounting.Transaction (TransactionData(..))
+import Data.Argonaut.Core (Json, stringify, fromString)
+import Data.Argonaut.Decode (JsonDecodeError, decodeJson)
 import Data.Argonaut.Encode (encodeJson)
 import Data.Argonaut.Parser (jsonParser)
-import Data.Either (Either(..), hush)
-import Effect (Effect)
-import Effect.Aff (launchAff_)
+import Data.Either (Either(..), hush, either)
+import Effect.Console (log)
+import Effect.Class (liftEffect)
 
 
 data Route = Home 
@@ -33,8 +33,8 @@ testDecoder = JsonDecoder fromJsonString
   fromJsonString :: String -> Either String Json
   fromJsonString = jsonParser
 
-testEncoder :: JsonEncoder { status :: String }
-testEncoder = JsonEncoder $ \{ status } -> "{\"status\": \"" <> status <> "\" }"
+-- testEncoder :: JsonEncoder TransactionData
+-- testEncoder (TransactionData t) = "{\"status\": \"" <> t.id <> "\" }"
 
 main :: ServerM
 main =
@@ -42,10 +42,14 @@ main =
   where
   router { route: Home } = ok $ "Versao 0.2.0"
   router { route: Resumo, method: Post, body } = usingCont do
-      jsonRequest <- fromJson testDecoder body -- parse the json input
-      input <- fromValidated resumoSerializer jsonRequest -- validate the input data
-      -- output <- lift $ doSomethingAndReturnAff input -- do your business logic
-      ok $ toJson testEncoder input -- return output as json
+    bodyStr <- toString body 
+    bodyJson <- fromJson testDecoder body
+    let
+      transaction :: Either JsonDecodeError TransactionData
+      transaction = decodeJson bodyJson
+    let transactionJson = either (\err -> fromString $ "Error: " <> show err) encodeJson transaction
+    liftEffect $ log $ stringify $ transactionJson
+    ok $ stringify transactionJson
   router { route: Resumo } = methodNotAllowed
   router { route: Calculo c } = ok $ "Calculo: " <> c
   router { route: Busca { q } } = ok $ "Busca: " <> q

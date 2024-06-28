@@ -45,7 +45,6 @@ instance decodeJsonTransaction :: DecodeJson TransactionData where
       where
       status = Unpaid
       way = CashIn
-    -- Left _ -> Left $ TypeMismatch "Expected an object for TransactionData"
     Left error -> Left error
 
 
