@@ -1,10 +1,11 @@
-
-# PureScript
+# Generated Folders
 /bower_components/
 /node_modules/
-/.pulp-cache/
-/output/
 /generated-docs/
+/output/
+
+# PureScript
+/.pulp-cache/
 /.psc-package/
 /.psc*
 /.purs*
