@@ -6,12 +6,38 @@ import Data.Map (Map, lookup, insert, empty)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Show (class Show, show)
 import Data.Foldable (foldl)
+import Data.Argonaut.Core 
+import Data.Argonaut.Decode
+import Data.Argonaut.Encode
+
 
 
 data CashFlowRecord = CashFlowRecord String Number String
 
+
 instance Show CashFlowRecord where
-  show (CashFlowRecord date value id) = "{ id: " <> id <> ", value: " <> show value <> ", date: " <> date <> " }"
+  show (CashFlowRecord date value id) = "{ date: " <> date <> ", value: " <> show value <> ", id: " <> id <> " }"
+
+instance DecodeJson CashFlowRecord where
+  decodeJson json = do
+    obj <- decodeJson json
+    id <- obj .:? "id" >>= pure <<< fromMaybe ""
+    value <- obj .: "valor"
+    date <- obj .: "data"
+    pure $ CashFlowRecord date value id
+
+instance EncodeJson CashFlowRecord where
+  encodeJson (CashFlowRecord date value id) = 
+    "data" := date
+    ~> "valor" := value
+    ~> "id" := id
+    ~> jsonEmptyObject
+
+instance EncodeJson CashFlowSummary where
+  encodeJson (CashFlowSummary {balance, records}) =
+    "saldo" := encodeJson balance
+    ~> "records" := encodeJson records
+    ~> jsonEmptyObject
 
 
 fromTransaction :: Transaction -> CashFlowRecord
@@ -25,10 +51,10 @@ fromTransaction { date, id, value, way } =
 
 
 
-type CashFlowSummary = { balance :: Number, records :: Array CashFlowRecord }
-
--- The summarizeCashFlow function takes an array of CashFlowRecord and returns a map from date to CashFlowSummary.
--- It will iterate over each CashFlowRecord, updating the map for each date with the new balance and appending the record to the list of records for that date.
+newtype CashFlowSummary = CashFlowSummary { 
+    balance :: Number,
+    records :: Array CashFlowRecord
+  }
 
 summarizeCashFlow :: Array CashFlowRecord -> Map String CashFlowSummary
 summarizeCashFlow records = foldl updateMap empty records
@@ -36,14 +62,15 @@ summarizeCashFlow records = foldl updateMap empty records
     updateMap :: Map String CashFlowSummary -> CashFlowRecord -> Map String CashFlowSummary
     updateMap map (CashFlowRecord date value id) =
       let
-        -- If the date already exists in the map, update the balance and append the record to the list.
-        -- Otherwise, create a new entry for the date with the current record and its value as the balance.
         updatedSummary = case lookup date map of
-          Just summary -> { 
-            balance: summary.balance + value,
-            records: summary.records <> [CashFlowRecord date value id]
-          }
-          Nothing -> { balance: value, records: [CashFlowRecord date value id] }
+          Just (CashFlowSummary summary) -> CashFlowSummary { 
+              balance: summary.balance + value,
+              records: summary.records <> [CashFlowRecord date value id]
+            }
+          Nothing -> CashFlowSummary {
+              balance: value,
+              records: [CashFlowRecord date value id]
+            }
       in
         insert date updatedSummary map
 
@@ -55,3 +82,6 @@ summarizeCashFlowTest = summarizeCashFlow [
   CashFlowRecord "2021-01-01"   200.00  "c",
   CashFlowRecord "2021-01-02" (-150.00) "d"
 ]
+
+summarizeCashFlowJsonTest :: Json
+summarizeCashFlowJsonTest = encodeJson summarizeCashFlowTest
