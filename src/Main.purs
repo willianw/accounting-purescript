@@ -4,7 +4,9 @@ import HTTPurple
 import Prelude hiding ((/))
 
 import Accounting.Transaction (TransactionData(..))
+import Accounting.CashFlow (CashFlowRecord(..), CashFlowSummary, summarizeCashFlow)
 import Data.Argonaut.Core (Json, stringify, fromString)
+import Data.Map (Map)
 import Data.Argonaut.Decode (JsonDecodeError, decodeJson)
 import Data.Argonaut.Encode (encodeJson)
 import Data.Argonaut.Parser (jsonParser)
@@ -40,16 +42,18 @@ main :: ServerM
 main =
   serve { port: 8080 } { route, router }
   where
-  router { route: Home } = ok $ "Versao 0.2.0"
+  router { route: Home } = ok $ "Versao 0.3.0"
   router { route: Resumo, method: Post, body } = usingCont do
     bodyStr <- toString body 
     bodyJson <- fromJson testDecoder body
-    let
-      transaction :: Either JsonDecodeError TransactionData
-      transaction = decodeJson bodyJson
-    let transactionJson = either (\err -> fromString $ "Error: " <> show err) encodeJson transaction
-    liftEffect $ log $ stringify $ transactionJson
-    ok $ stringify transactionJson
+    let 
+      cashFlowArrayEither = decodeJson bodyJson
+      errJson = \err -> fromString $ "Error: " <> show err
+      cashFlowArray = case cashFlowArrayEither of
+        Left err -> errJson err
+        Right cashFlowArray -> encodeJson $ summarizeCashFlow cashFlowArray
+    liftEffect $ log $ stringify cashFlowArray
+    ok $ stringify cashFlowArray
   router { route: Resumo } = methodNotAllowed
   router { route: Calculo c } = ok $ "Calculo: " <> c
   router { route: Busca { q } } = ok $ "Busca: " <> q

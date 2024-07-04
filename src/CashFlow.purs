@@ -36,7 +36,7 @@ instance EncodeJson CashFlowRecord where
 instance EncodeJson CashFlowSummary where
   encodeJson (CashFlowSummary {balance, records}) =
     "saldo" := encodeJson balance
-    ~> "records" := encodeJson records
+    ~> "lancamentos" := encodeJson records
     ~> jsonEmptyObject
 
 
