@@ -3,16 +3,17 @@ module Main where
 import HTTPurple
 import Prelude hiding ((/))
 
-import Accounting.Transaction (TransactionData(..))
 import Accounting.CashFlow (CashFlowRecord(..), CashFlowSummary, summarizeCashFlow)
+import Accounting.Transaction (TransactionData(..))
+import Control.Monad.Trans.Class (lift)
 import Data.Argonaut.Core (Json, stringify, fromString)
-import Data.Map (Map)
 import Data.Argonaut.Decode (JsonDecodeError, decodeJson)
 import Data.Argonaut.Encode (encodeJson)
 import Data.Argonaut.Parser (jsonParser)
 import Data.Either (Either(..), hush, either)
-import Effect.Console (log)
+import Data.Map (Map)
 import Effect.Class (liftEffect)
+import Effect.Console (log)
 
 
 data Route = Home 
@@ -49,11 +50,11 @@ main =
     let 
       cashFlowArrayEither = decodeJson bodyJson
       errJson = \err -> fromString $ "Error: " <> show err
-      cashFlowArray = case cashFlowArrayEither of
+      returnJson = case cashFlowArrayEither of
         Left err -> errJson err
         Right cashFlowArray -> encodeJson $ summarizeCashFlow cashFlowArray
-    liftEffect $ log $ stringify cashFlowArray
-    ok $ stringify cashFlowArray
+    liftEffect $ log $ stringify returnJson
+    ok $ stringify returnJson
   router { route: Resumo } = methodNotAllowed
   router { route: Calculo c } = ok $ "Calculo: " <> c
   router { route: Busca { q } } = ok $ "Busca: " <> q
