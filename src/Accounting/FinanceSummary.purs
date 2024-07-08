@@ -10,13 +10,6 @@ import Accounting.Transaction
 import Accounting.Values
 
 
-class Accounting a where
-  revenue :: a -> Value
-  profit :: a -> Value -- Raw profit
-  markup :: a -> Percent
-  sellPrice :: a -> Value
-
-
 type Service = { -- Or Product
   price :: Number,
   discount :: Number,

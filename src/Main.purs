@@ -14,6 +14,8 @@ import Data.Either (Either(..), hush, either)
 import Data.Map (Map)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import HTTPurple.Body (RequestBody)
+import HTTPurple.Response (ResponseM)
 
 
 data Route = Home 
@@ -36,26 +38,23 @@ testDecoder = JsonDecoder fromJsonString
   fromJsonString :: String -> Either String Json
   fromJsonString = jsonParser
 
--- testEncoder :: JsonEncoder TransactionData
--- testEncoder (TransactionData t) = "{\"status\": \"" <> t.id <> "\" }"
+
+handlePostResumo :: RequestBody -> ResponseM
+handlePostResumo body = usingCont do
+  bodyStr <- toString body
+  eitherBodyJson <- fromJson testDecoder body
+  let cashFlowArrayEither = decodeJson eitherBodyJson
+  case cashFlowArrayEither of
+    Left err -> badRequest $ show err
+    Right cashFlowArray -> ok $ stringify $ encodeJson $ summarizeCashFlow cashFlowArray
+
 
 main :: ServerM
 main =
   serve { port: 8080 } { route, router }
   where
   router { route: Home } = ok $ "Versao 0.3.0"
-  router { route: Resumo, method: Post, body } = usingCont do
-    bodyStr <- toString body 
-    bodyJson <- fromJson testDecoder body
-    let 
-      cashFlowArrayEither = decodeJson bodyJson
-      errJson = \err -> fromString $ "Error: " <> show err
-      returnJson = case cashFlowArrayEither of
-        Left err -> errJson err
-        Right cashFlowArray -> encodeJson $ summarizeCashFlow cashFlowArray
-    liftEffect $ log $ stringify returnJson
-    ok $ stringify returnJson
+  router { route: Resumo, method: Post, body } = handlePostResumo body
   router { route: Resumo } = methodNotAllowed
   router { route: Calculo c } = ok $ "Calculo: " <> c
   router { route: Busca { q } } = ok $ "Busca: " <> q
-
