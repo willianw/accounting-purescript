@@ -1,7 +1,6 @@
 { name = "contabil"
 , dependencies =
   [ "aff"
-  , "argonaut"
   , "argonaut-codecs"
   , "argonaut-core"
   , "arrays"
