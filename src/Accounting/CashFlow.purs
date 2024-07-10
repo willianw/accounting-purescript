@@ -14,7 +14,6 @@ import Data.Argonaut.Encode
 
 data CashFlowRecord = CashFlowRecord String Number String
 
-
 instance Show CashFlowRecord where
   show (CashFlowRecord date value id) = "{ date: " <> date <> ", value: " <> show value <> ", id: " <> id <> " }"
 
@@ -33,13 +32,6 @@ instance EncodeJson CashFlowRecord where
     ~> "id" := id
     ~> jsonEmptyObject
 
-instance EncodeJson CashFlowSummary where
-  encodeJson (CashFlowSummary {balance, records}) =
-    "saldo" := encodeJson balance
-    ~> "lancamentos" := encodeJson records
-    ~> jsonEmptyObject
-
-
 fromTransaction :: Transaction -> CashFlowRecord
 fromTransaction { date, id, value, way } = 
   let
@@ -55,6 +47,12 @@ newtype CashFlowSummary = CashFlowSummary {
     balance :: Number,
     records :: Array CashFlowRecord
   }
+
+instance EncodeJson CashFlowSummary where
+  encodeJson (CashFlowSummary {balance, records}) =
+    "saldo" := encodeJson balance
+    ~> "lancamentos" := encodeJson records
+    ~> jsonEmptyObject
 
 summarizeCashFlow :: Array CashFlowRecord -> Map String CashFlowSummary
 summarizeCashFlow records = foldl updateMap empty records
