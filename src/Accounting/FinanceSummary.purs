@@ -1,13 +1,18 @@
 module Accounting.FinanceSummary where
 
-import Prelude
-
-import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
-import Data.Foldable (sum)
-import Data.Generic.Rep (class Generic)
-
+import Accounting.CashFlow
 import Accounting.Transaction
 import Accounting.Values
+import Prelude
+
+import Control.Monad.Trans.Class (lift)
+import Data.Argonaut.Core (fromString, jsonEmptyObject)
+import Data.Argonaut.Encode (class EncodeJson, encodeJson, (:=), (~>))
+import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
+import Data.Foldable (sum, all)
+import Data.Functor (map)
+import Data.Generic.Rep (class Generic)
+import Data.Map (Map, empty, insert, lookup)
 
 
 type Service = { -- Or Product
@@ -22,11 +27,23 @@ type Service = { -- Or Product
   status :: TransactionStatus
 }
 
+type Material = {
+  value :: Number
+}
+
+type Asset = {
+  value :: Number,
+  mobile :: Boolean
+}
+
 
 type FinanceSummaryInput = { -- TODO: CashFlow
+  date :: String,
   cashesIn :: Array Transaction,
   cashesOut :: Array Transaction,
-  date :: String
+  services :: Array Service,
+  inventory :: Array Material,
+  assets :: Array Asset
 }
 
 
@@ -36,54 +53,166 @@ newtype FinanceSummaryOutput = FinanceSummaryOutput {
   longTermCashIn :: Array Transaction,
   longTermCashOut :: Array Transaction,
 
+  cashFlow :: Map String CashFlowSummary,
   grossRevenue :: Number,
   discounts :: Number,
   costs :: Number,
   cancellations :: Number,
   interestRates :: Number,
   operatingProfit :: Number,
+  defaultRate :: Number,
   netRevenue :: Number,
-
-  -- cashFlow :: Array CashFlow,
-
-  inventoryValue :: Number -- Value in R$ of the current inventory
+  receivables :: Number,
+  availableBalance :: Number,
+  inventoryValue :: Number,
+  currentAssets :: Number,
+  fixedAssets :: Number,
+  currentLiabilities :: Number,
+  fixedLiabilities :: Number,
+  assets :: Number,
+  liabilities :: Number,
+  workingCapital :: Number,
+  debtRate :: Number,
+  indebtedness :: Number,
+  immediateLiquidity :: Number,
+  currentLiquidity :: Number,
+  generalLiquidity :: Number
 }
 
-instance showResumoFinanceiroOutput :: Show FinanceSummaryOutput where
-  show (FinanceSummaryOutput ro) = "ResumoFinanceiroOutput { \n\t" <>
-    "grossRevenue: " <> show ro.grossRevenue <> ", \n\t" <>
-    "discounts: " <> show ro.discounts <> ", \n\t" <>
-    "costs: " <> show ro.costs <> ", \n\t" <>
-    "cancellations: " <> show ro.cancellations <> ", \n\t" <>
-    "interestRates: " <> show ro.interestRates <> ", \n\t" <>
-    "operatingProfit: " <> show ro.operatingProfit <> ", \n\t" <>
-    "netRevenue: " <> show ro.netRevenue <> ", \n\t" <>
-    "inventoryValue: " <> show ro.inventoryValue <> " \n}"
+{- instance encodeJsonFinanceSummaryOutput :: EncodeJson FinanceSummaryOutput where
+  encodeJson (FinanceSummaryOutput fso) =
+    "grossRevenue" := fso.grossRevenue ~>
+    "discounts" := fso.discounts ~>
+    "costs" := fso.costs ~>
+    "cancellations" := fso.cancellations ~>
+    "interestRates" := fso.interestRates ~>
+    "operatingProfit" := fso.operatingProfit ~>
+    "defaultRate" := fso.defaultRate ~>
+    "netRevenue" := fso.netRevenue ~>
+    "cashFlow" := fso.cashFlow ~>
+    "inventoryValue" := fso.inventoryValue ~>
+    jsonEmptyObject
+-}
+
+instance encodeJsonFinanceSummaryOutput :: EncodeJson FinanceSummaryOutput where
+  encodeJson (FinanceSummaryOutput r) = encodeJson r
+
+
+{- instance encodeJsonFinanceSummaryOutput :: EncodeJson FinanceSummaryOutput where
+  encodeJson (FinanceSummaryOutput {shortTermCashIn, shortTermCashOut, longTermCashIn, longTermCashOut, cashFlow, grossRevenue, discounts, costs, cancellations, interestRates, operatingProfit, defaultRate, netRevenue, receivables, availableBalance, inventoryValue, currentAssets, fixedAssets, currentLiabilities, fixedLiabilities, assets, liabilities, workingCapital, debtRate, indebtedness, immediateLiquidity, currentLiquidity, generalLiquidity}) =
+    "shortTermCashIn" := encodeJson shortTermCashIn
+    ~> "shortTermCashOut" := encodeJson shortTermCashOut
+    ~> "longTermCashIn" := encodeJson longTermCashIn
+    ~> "longTermCashOut" := encodeJson longTermCashOut
+    ~> "cashFlow" := encodeJson cashFlow
+    ~> "grossRevenue" := encodeJson grossRevenue
+    ~> "discounts" := encodeJson discounts
+    ~> "costs" := encodeJson costs
+    ~> "cancellations" := encodeJson cancellations
+    ~> "interestRates" := encodeJson interestRates
+    ~> "operatingProfit" := encodeJson operatingProfit
+    ~> "defaultRate" := encodeJson defaultRate
+    ~> "netRevenue" := encodeJson netRevenue
+    ~> "receivables" := encodeJson receivables
+    ~> "availableBalance" := encodeJson availableBalance
+    ~> "inventoryValue" := encodeJson inventoryValue
+    ~> "currentAssets" := encodeJson currentAssets
+    ~> "fixedAssets" := encodeJson fixedAssets
+    ~> "currentLiabilities" := encodeJson currentLiabilities
+    ~> "fixedLiabilities" := encodeJson fixedLiabilities
+    ~> "assets" := encodeJson assets
+    ~> "liabilities" := encodeJson liabilities
+    ~> "workingCapital" := encodeJson workingCapital
+    ~> "debtRate" := encodeJson debtRate
+    ~> "indebtedness" := encodeJson indebtedness
+    ~> "immediateLiquidity" := encodeJson immediateLiquidity
+    ~> "currentLiquidity" := encodeJson currentLiquidity
+    ~> "generalLiquidity" := encodeJson generalLiquidity
+    ~> jsonEmptyObject -}
+
+sumMapFilters :: forall a b. Semiring b => (a -> b) -> Array (a -> Boolean) -> Array a -> b
+sumMapFilters objValue criterias array = sum $ map objValue filteredCriteria
+  where filteredCriteria = filter (\item -> all (\f -> f item) criterias) array
+
+safeDiv :: Number -> Number -> Number
+safeDiv a b = if b == 0.0 then 0.0 else a / b
 
 
 financeSummary :: FinanceSummaryInput -> FinanceSummaryOutput
 financeSummary fsi = let 
     oneYearAfter = "2022-01-01" -- TODO: Implement as function of date
+    shortTerm = \t -> t.date < oneYearAfter && t.date >= fsi.date
+    longTerm = \t -> t.date >= oneYearAfter
+    past = \t -> t.date < fsi.date
+
     cancelled = \t -> t.status == Cancelled
     notCancelled = \t -> t.status /= Cancelled
-    shortTerm = \t -> t.date < oneYearAfter
-    longTerm = \t -> t.date >= oneYearAfter
+    paid = \t -> t.status == Paid
+    unpaid = \t -> t.status == Unpaid
+    mobile = \asset -> asset.mobile
+    fixed = \asset -> not asset.mobile
+
+    cashesInOut = fsi.cashesIn <> fsi.cashesOut
+    cashFlow = summarizeCashFlow $ map fromTransaction cashesInOut
+    grossRevenue = sum $ map (_.value) (filter notCancelled fsi.cashesIn) 
+    discounts = sum $ map (_.discount) (filter notCancelled fsi.cashesIn)
+    costs = sum $ map (_.value) (filter notCancelled fsi.cashesOut)
+    cancellations = sum $ map (_.value) (filter cancelled fsi.cashesIn)
+    interestRates = sum $ map (_.discount) (filter notCancelled fsi.cashesIn)
+    operatingProfit = grossRevenue - discounts - costs - cancellations
+    netRevenue = operatingProfit - interestRates
+
+    receivables = sumMapFilters (_.value) [notCancelled, past] fsi.cashesIn
+    nonreceived = sumMapFilters (_.value) [unpaid, past] fsi.cashesIn
+    defaultRate = safeDiv nonreceived receivables
+    availableBalance = 0.00 -- TODO: Implement from cashFlow
+    inventoryValue = sum $ map (_.value) fsi.inventory
+    valuesToReceive = sumMapFilters (_.value) [unpaid, shortTerm] fsi.cashesIn
+    mobileAssets = sumMapFilters (_.value) [mobile] fsi.assets
+    fixedAssets = sumMapFilters (_.value) [fixed] fsi.assets
+    currentAssets = mobileAssets + inventoryValue + availableBalance + valuesToReceive
+    currentLiabilities = sumMapFilters _.value [unpaid, shortTerm] fsi.cashesOut
+    fixedLiabilities = sumMapFilters _.value [unpaid, longTerm] fsi.cashesOut
+    assets = mobileAssets + fixedAssets
+    liabilities = currentLiabilities + fixedLiabilities
+    workingCapital = currentAssets - currentLiabilities
+    debtRate = liabilities - workingCapital
+    indebtedness = safeDiv liabilities assets
+    immediateLiquidity = safeDiv availableBalance currentLiabilities
+    currentLiquidity = safeDiv currentAssets currentLiabilities
+    generalLiquidity = safeDiv assets liabilities
+
   in FinanceSummaryOutput {
     shortTermCashIn:  filter shortTerm fsi.cashesIn,
     shortTermCashOut: filter shortTerm fsi.cashesOut,
     longTermCashIn:   filter longTerm  fsi.cashesIn,
     longTermCashOut:  filter longTerm  fsi.cashesOut,
 
-    grossRevenue: sum $ map (_.value) (filter notCancelled fsi.cashesIn),
-    discounts: sum $ map (_.discount) (filter notCancelled fsi.cashesIn),
-    costs: sum $ map (_.value) (filter notCancelled fsi.cashesOut),
-    cancellations: sum $ map (_.value) (filter cancelled fsi.cashesIn),
-    interestRates: sum $ map (_.discount) (filter notCancelled fsi.cashesIn),
-    operatingProfit: 0.0,
-    netRevenue: 0.0,
-    --   fluxoCaixa :: Array FluxoCaixa,
+    cashFlow: cashFlow,
+    grossRevenue: grossRevenue,
+    discounts: discounts,
+    costs: costs,
+    cancellations: cancellations,
+    interestRates: interestRates,
+    operatingProfit: operatingProfit,
+    receivables: receivables,
+    defaultRate: defaultRate,
+    netRevenue: netRevenue,
 
-    inventoryValue: 0.0 -- Valor R$ do estoque (atual)
+    availableBalance: availableBalance,
+    inventoryValue: inventoryValue,
+    currentAssets: currentAssets,
+    fixedAssets: fixedAssets,
+    currentLiabilities: currentLiabilities,
+    fixedLiabilities: fixedLiabilities,
+    assets: assets,
+    liabilities: liabilities,
+    workingCapital: workingCapital,
+    debtRate: debtRate,
+    indebtedness: indebtedness,
+    immediateLiquidity: immediateLiquidity,
+    currentLiquidity: currentLiquidity,
+    generalLiquidity: generalLiquidity
   }
 
 
@@ -113,5 +242,8 @@ financeSummaryTest :: FinanceSummaryOutput
 financeSummaryTest = financeSummary {
   date: "2021-01-01",
   cashesIn: cashesInTest,
-  cashesOut: cashesOutTest
+  cashesOut: cashesOutTest,
+  services: [],
+  inventory: [],
+  assets: []
 }
