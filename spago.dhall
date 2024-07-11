@@ -17,6 +17,7 @@
   , "lists"
   , "maybe"
   , "newtype"
+  , "numbers"
   , "ordered-collections"
   , "prelude"
   , "spec"

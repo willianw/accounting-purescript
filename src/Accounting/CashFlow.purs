@@ -2,7 +2,8 @@ module Accounting.CashFlow where
 
 import Prelude
 import Accounting.Transaction (Transaction, TransactionWay(..))
-import Data.Map (Map, lookup, insert, empty)
+import Data.Map (Map, lookup, insert, empty, toUnfoldable)
+import Data.Tuple (Tuple(..))
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Show (class Show, show)
 import Data.Foldable (foldl)
@@ -54,8 +55,20 @@ instance EncodeJson CashFlowSummary where
     ~> "lancamentos" := encodeJson records
     ~> jsonEmptyObject
 
-summarizeCashFlow :: Array CashFlowRecord -> Map String CashFlowSummary
-summarizeCashFlow records = foldl updateMap empty records
+
+
+newtype CashFlowOutput = CashFlowOutput (Map String CashFlowSummary)
+
+instance EncodeJson CashFlowOutput where
+  encodeJson (CashFlowOutput m) = foldl inputMap jsonEmptyObject keyValueArray
+    where
+      keyValueArray :: Array (Tuple String CashFlowSummary)
+      keyValueArray = toUnfoldable m
+      inputMap :: Json -> Tuple String CashFlowSummary -> Json
+      inputMap acc (Tuple key value) = (key := value) ~> acc
+
+summarizeCashFlow :: Array CashFlowRecord -> CashFlowOutput
+summarizeCashFlow records = CashFlowOutput $ foldl updateMap empty records
   where
     updateMap :: Map String CashFlowSummary -> CashFlowRecord -> Map String CashFlowSummary
     updateMap map (CashFlowRecord date value id) =
@@ -73,7 +86,8 @@ summarizeCashFlow records = foldl updateMap empty records
         insert date updatedSummary map
 
 
-summarizeCashFlowTest :: Map String CashFlowSummary
+
+summarizeCashFlowTest :: CashFlowOutput
 summarizeCashFlowTest = summarizeCashFlow [
   CashFlowRecord "2021-01-01"   100.00  "a",
   CashFlowRecord "2021-01-01"  (-50.00) "b",
