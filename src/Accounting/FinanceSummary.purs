@@ -3,6 +3,7 @@ module Accounting.FinanceSummary where
 import Accounting.CashFlow
 import Accounting.Transaction
 import Accounting.Values
+import Accounting.Utils
 import Prelude
 
 import Control.Monad.Trans.Class (lift)
@@ -13,7 +14,7 @@ import Data.Foldable (sum, all)
 import Data.Functor (map)
 import Data.Generic.Rep (class Generic)
 import Data.Map (Map, empty, insert, lookup)
-import Data.Number (nan)
+import Data.Maybe (Maybe(..), fromMaybe)
 
 
 type Service = { -- Or Product
@@ -84,19 +85,9 @@ instance encodeJsonFinanceSummaryOutput :: EncodeJson FinanceSummaryOutput where
   encodeJson (FinanceSummaryOutput r) = encodeJson r
 
 
-sumMapFilters :: forall a b. Semiring b => (a -> b) -> Array (a -> Boolean) -> Array a -> b
-sumMapFilters objValue criterias array = sum $ map objValue filteredCriteria
-  where filteredCriteria = filter (\item -> all (\f -> f item) criterias) array
-
-safeDiv :: Number -> Number -> Number
-safeDiv a b = if b == 0.0 then nan else a / b
-
-infixl 7 safeDiv as /*
-
-
 financeSummary :: FinanceSummaryInput -> FinanceSummaryOutput
 financeSummary fsi = let 
-    oneYearAfter = "2022-01-01" -- TODO: Implement as function of date
+    oneYearAfter = oneYearAfterDate fsi.date
     shortTerm = \t -> t.date < oneYearAfter && t.date >= fsi.date
     longTerm = \t -> t.date >= oneYearAfter
     past = \t -> t.date < fsi.date
@@ -106,22 +97,22 @@ financeSummary fsi = let
     paid = \t -> t.status == Paid
     unpaid = \t -> t.status == Unpaid
 
-    cashesInOut = fsi.cashesIn <> fsi.cashesOut
+    cashesInOut = filter paid (fsi.cashesIn <> fsi.cashesOut)
     cashFlow = summarizeCashFlow $ map fromTransaction cashesInOut
-    grossRevenue = sum $ map (_.value) (filter notCancelled fsi.cashesIn) 
-    discounts = sum $ map (_.discount) (filter notCancelled fsi.cashesIn)
-    costs = sum $ map (_.value) (filter notCancelled fsi.cashesOut)
-    cancellations = sum $ map (_.value) (filter cancelled fsi.cashesIn)
-    interestRates = sum $ map (_.discount) (filter notCancelled fsi.cashesIn)
+    grossRevenue = sumMapFilters _.value [notCancelled] fsi.cashesIn
+    discounts = sumMapFilters _.discount [notCancelled] fsi.cashesIn
+    costs = sumMapFilters _.value [notCancelled] fsi.cashesOut
+    cancellations = sumMapFilters _.value [cancelled] fsi.cashesIn
+    interestRates = sumMapFilters _.interestRates [notCancelled] fsi.cashesOut
     operatingProfit = grossRevenue - discounts - costs - cancellations
     netRevenue = operatingProfit - interestRates
 
-    receivables = sumMapFilters (_.value) [notCancelled, past] fsi.cashesIn
-    nonreceived = sumMapFilters (_.value) [unpaid, past] fsi.cashesIn
+    receivables = sumMapFilters _.value [notCancelled, past] fsi.cashesIn
+    nonreceived = sumMapFilters _.value [unpaid, past] fsi.cashesIn
     defaultRate = nonreceived /* receivables
-    availableBalance = 0.00 -- TODO: Implement from cashFlow
-    inventoryValue = sum $ map (_.value) fsi.inventory
-    valuesToReceive = sumMapFilters (_.value) [unpaid, shortTerm] fsi.cashesIn
+    availableBalance = fromMaybe 0.0 $ getLastBalance cashFlow
+    inventoryValue = sumMapFilters _.value [] fsi.inventory
+    valuesToReceive = sumMapFilters _.value [unpaid, shortTerm] fsi.cashesIn
     currentAssets = inventoryValue + availableBalance + valuesToReceive
     longTermAssets = sumMapFilters _.value [longTerm] fsi.cashesIn
     fixedAssets = sumMapFilters (_.value) [] fsi.assets

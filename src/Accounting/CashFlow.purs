@@ -1,15 +1,20 @@
 module Accounting.CashFlow where
 
-import Prelude
-import Accounting.Transaction (Transaction, TransactionWay(..))
-import Data.Map (Map, lookup, insert, empty, toUnfoldable)
-import Data.Tuple (Tuple(..))
-import Data.Maybe (Maybe(..), fromMaybe)
-import Data.Show (class Show, show)
-import Data.Foldable (foldl)
-import Data.Argonaut.Core 
+import Data.Argonaut.Core
 import Data.Argonaut.Decode
 import Data.Argonaut.Encode
+import Prelude
+
+import Accounting.Transaction (Transaction, TransactionWay(..))
+import Data.Foldable (foldl, maximum)
+import Data.Set
+import Data.List (last)
+import Data.Map.Internal (keys)
+import Data.Map (Map, empty, insert, lookup, toUnfoldable)
+import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Newtype (class Newtype)
+import Data.Show (class Show, show)
+import Data.Tuple (Tuple(..), fst)
 
 
 
@@ -48,16 +53,19 @@ newtype CashFlowSummary = CashFlowSummary {
     balance :: Number,
     records :: Array CashFlowRecord
   }
+derive instance Newtype CashFlowSummary _
 
 instance EncodeJson CashFlowSummary where
   encodeJson (CashFlowSummary {balance, records}) =
-    "saldo" := encodeJson balance
-    ~> "lancamentos" := encodeJson records
+    "balance" := encodeJson balance
+    ~> "transactions" := encodeJson records
     ~> jsonEmptyObject
 
 
 
 newtype CashFlowOutput = CashFlowOutput (Map String CashFlowSummary)
+
+derive instance Newtype CashFlowOutput _
 
 instance EncodeJson CashFlowOutput where
   encodeJson (CashFlowOutput m) = foldl inputMap jsonEmptyObject keyValueArray
@@ -85,6 +93,12 @@ summarizeCashFlow records = CashFlowOutput $ foldl updateMap empty records
       in
         insert date updatedSummary map
 
+
+getLastBalance :: CashFlowOutput -> Maybe Number
+getLastBalance (CashFlowOutput m) = do
+  k <- last (keys m)
+  (CashFlowSummary summary) <- lookup k m
+  pure summary.balance
 
 
 summarizeCashFlowTest :: CashFlowOutput

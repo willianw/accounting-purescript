@@ -4,7 +4,10 @@ import Prelude
 import Data.Maybe
 import Data.Int (fromString, rem, round, toNumber)
 import Data.String (Pattern(..), joinWith, split)
-import Data.Array (all, filter, replicate, snoc, (..))
+import Data.Array (filter, replicate, snoc, (..))
+import Data.Foldable (sum, all)
+import Data.Number (nan)
+
 
 
 type Value = Number
@@ -58,26 +61,24 @@ profitMarginTest ∷ Number
 profitMarginTest = profitMargin 20.0 16.0
 
 
-filterCriterias :: forall t. Array (t -> Boolean) -> Array t -> Array t
-filterCriterias funcs values =
-  filter (\value -> all (\func -> func value) funcs) values
+sumMapFilters :: forall a b. Semiring b => (a -> b) -> Array (a -> Boolean) -> Array a -> b
+sumMapFilters objValue criterias array = sum $ map objValue filteredCriteria
+  where filteredCriteria = filter (\item -> all (\f -> f item) criterias) array
 
-a :: Int -> Int
-a = \x -> rem x 2
+safeDiv :: Number -> Number -> Number
+safeDiv a b = if b == 0.0 then nan else a / b
 
-b ∷ Int → Int
-b = \x -> rem x 3
-
-filterCriteriasTest :: Array Int
-filterCriteriasTest = filterCriterias [ (\x -> a x == 0), (\x -> b x == 0) ] (1..50)
-
--- filterView :: Array Int
--- filterView = map a []
+infixl 7 safeDiv as /*
 
 
--- # Date Utils
-oneYearAfter :: String -> String
-oneYearAfter dateStr =
+-- | Adiciona um ano a uma data no formato "YYYY-MM-DD"
+-- | Caso não seja uma data válida retorna a string original
+-- | ```purescript
+-- | > oneYearAfterDate "2021-01-01"
+-- | "2022-01-01"
+-- | ```
+oneYearAfterDate :: String -> String
+oneYearAfterDate dateStr =
   let
     parts = split (Pattern "-") dateStr
   in
@@ -88,21 +89,6 @@ oneYearAfter dateStr =
           Nothing -> dateStr
       _ -> dateStr
 
-oneYearAfterTest :: String
-oneYearAfterTest = oneYearAfter "2021-01-01"
+oneYearAfterDateTest :: String
+oneYearAfterDateTest = oneYearAfterDate "2021-01-01"
 
-
--- oneYearAfter :: String -> String
--- oneYearAfter dateStr =
---   let
---     parsedDate = parseDate dateStr
---   in
---     case parsedDate of
---       Just date -> 
---         let
---           nextYear = succ $ year date
---           dateNextYear = canonicalDate nextYear (month date) (day date)
---         in
---           -- format "YYYY-MM-DD" dateNextYear
---           show dateNextYear
---       Nothing -> dateStr
