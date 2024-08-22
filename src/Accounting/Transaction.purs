@@ -35,20 +35,6 @@ instance encodeJsonTransactionStatus :: EncodeJson TransactionStatus where
 data TransactionWay = CashIn | CashOut
 derive instance eqTransactionWay :: Eq TransactionWay
 
-instance decodeJsonTransactionWay :: DecodeJson TransactionWay where
-  decodeJson jsonValue = case decodeJson jsonValue of
-    Right json -> case json of
-      "in" -> pure CashIn
-      "out" -> pure CashOut
-      _ -> pure CashOut
-    Left error -> Left error
-
-instance encodeJsonTransactionWay :: EncodeJson TransactionWay where
-  encodeJson way = case way of
-    CashIn -> fromString "in"
-    CashOut -> fromString "out"
-
-
 
 type Transaction = {
   id :: String,
@@ -56,12 +42,11 @@ type Transaction = {
   value :: Number,
   discount :: Number,
   interestRates :: Number, -- Estimated
-  status :: TransactionStatus,
-  way :: TransactionWay
+  status :: TransactionStatus
 }
 
-newtype TransactionData = TransactionData Transaction -- | TransactionError String
 
+data TransactionData = TransactionData Transaction
 
 instance decodeJsonTransaction :: DecodeJson TransactionData where
   decodeJson jsonValue = case decodeJson jsonValue of
@@ -71,10 +56,9 @@ instance decodeJsonTransaction :: DecodeJson TransactionData where
       value <- json .: "valor"
       discount <- json .:? "desconto" >>= pure <<< fromMaybe 0.0
       interestRates <- json .:? "juros" >>= pure <<< fromMaybe 0.0
-      pure $ TransactionData { id, date, value, discount, interestRates, status, way }
+      pure $ TransactionData { id, date, value, discount, interestRates, status }
       where
       status = Unpaid
-      way = CashIn
     Left error -> Left error
 
 

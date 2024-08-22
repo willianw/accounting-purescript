@@ -7,9 +7,7 @@ import Prelude
 
 import Accounting.Transaction (Transaction, TransactionWay(..))
 import Data.Foldable (foldl, maximum)
-import Data.Set
 import Data.List (last)
-import Data.Map.Internal (keys)
 import Data.Map (Map, empty, insert, lookup, toUnfoldable)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Newtype (class Newtype)
@@ -39,13 +37,7 @@ instance EncodeJson CashFlowRecord where
     ~> jsonEmptyObject
 
 fromTransaction :: Transaction -> CashFlowRecord
-fromTransaction { date, id, value, way } = 
-  let
-    value' = case way of
-      CashIn -> value
-      CashOut -> -value
-  in  
-    CashFlowRecord date value' id
+fromTransaction { date, id, value } = CashFlowRecord date value id
 
 
 

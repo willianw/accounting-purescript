@@ -2,12 +2,14 @@ module Accounting.FinanceSummary where
 
 import Accounting.CashFlow
 import Accounting.Transaction
-import Accounting.Values
 import Accounting.Utils
+import Accounting.Values
 import Prelude
 
+import Accounting.Transaction (Transaction, TransactionStatus(..), TransactionWay(..))
 import Control.Monad.Trans.Class (lift)
 import Data.Argonaut.Core (fromString, jsonEmptyObject)
+import Data.Argonaut.Decode (class DecodeJson, decodeJson, (.:), (.:?))
 import Data.Argonaut.Encode (class EncodeJson, encodeJson, (:=), (~>))
 import Data.Array (filter, head, groupAllBy, (:), take, sort, sortBy, scanl, zip)
 import Data.Foldable (sum, all)
@@ -15,6 +17,7 @@ import Data.Functor (map)
 import Data.Generic.Rep (class Generic)
 import Data.Map (Map, empty, insert, lookup)
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Tuple (Tuple(..))
 
 
 type Service = { -- Or Product
@@ -38,10 +41,19 @@ type Asset = {
 }
 
 
-type FinanceSummaryInput = { -- TODO: CashFlow
+data CashArray = CashArray TransactionWay (Array Transaction)
+
+derive instance genericCashArray :: Generic CashArray _
+
+fromWayAndArrayTransaction :: TransactionWay -> Array Transaction -> CashArray
+fromWayAndArrayTransaction way transactions = CashArray way transactions
+
+
+
+newtype FinanceSummaryInput = FinanceSummaryInput { -- TODO: CashFlow
   date :: String,
-  cashesIn :: Array Transaction,
-  cashesOut :: Array Transaction,
+  cashesIn :: CashArray,
+  cashesOut :: CashArray,
   services :: Array Service,
   inventory :: Array Material,
   assets :: Array Asset
@@ -49,10 +61,10 @@ type FinanceSummaryInput = { -- TODO: CashFlow
 
 
 newtype FinanceSummaryOutput = FinanceSummaryOutput {
-  shortTermCashIn :: Array Transaction,
-  shortTermCashOut :: Array Transaction,
-  longTermCashIn :: Array Transaction,
-  longTermCashOut :: Array Transaction,
+  shortTermCashIn :: CashArray,
+  shortTermCashOut :: CashArray,
+  longTermCashIn :: CashArray,
+  longTermCashOut :: CashArray,
 
   cashFlow :: CashFlowOutput,
   grossRevenue :: Number,
@@ -84,9 +96,43 @@ newtype FinanceSummaryOutput = FinanceSummaryOutput {
 instance encodeJsonFinanceSummaryOutput :: EncodeJson FinanceSummaryOutput where
   encodeJson (FinanceSummaryOutput r) = encodeJson r
 
+instance decodeJsonFinanceSummaryInput :: DecodeJson FinanceSummaryInput where
+  decodeJson json = do
+    obj <- decodeJson json
+    date <- obj .: "date"
+    cashesInArr <- obj .: "cashesIn"
+    cashesOutArr <- obj .: "cashesOut"
+    cashesIn <- pure $ CashArray CashIn cashesInArr
+    cashesOut <- pure $ CashArray CashOut cashesOutArr
+    services <- obj .: "services"
+    inventory <- obj .: "inventory"
+    assets <- obj .: "assets"
+    pure $ FinanceSummaryInput { 
+      date,
+      cashesIn,
+      cashesOut,
+      services,
+      inventory,
+      assets
+    }
+
+instance encodeJsonCashArray :: EncodeJson CashArray where
+  encodeJson (CashArray way transactions) =
+    let
+      wayStr = case way of
+        CashIn -> "CashIn"
+        CashOut -> "CashOut"
+      transactionsJson = map encodeJson transactions
+    in
+      encodeJson { transactionWay: wayStr, transactions: transactionsJson }
+
 
 financeSummary :: FinanceSummaryInput -> FinanceSummaryOutput
-financeSummary fsi = let 
+financeSummary (FinanceSummaryInput fsi) = let 
+
+    CashArray wayIn cashesIn = fsi.cashesIn
+    CashArray wayOut cashesOut = fsi.cashesOut
+
     oneYearAfter = oneYearAfterDate fsi.date
     shortTerm = \t -> t.date < oneYearAfter && t.date >= fsi.date
     longTerm = \t -> t.date >= oneYearAfter
@@ -97,27 +143,32 @@ financeSummary fsi = let
     paid = \t -> t.status == Paid
     unpaid = \t -> t.status == Unpaid
 
-    cashesInOut = filter paid (fsi.cashesIn <> fsi.cashesOut)
-    cashFlow = summarizeCashFlow $ map fromTransaction cashesInOut
-    grossRevenue = sumMapFilters _.value [notCancelled] fsi.cashesIn
-    discounts = sumMapFilters _.discount [notCancelled] fsi.cashesIn
-    costs = sumMapFilters _.value [notCancelled] fsi.cashesOut
-    cancellations = sumMapFilters _.value [cancelled] fsi.cashesIn
-    interestRates = sumMapFilters _.interestRates [notCancelled] fsi.cashesOut
+    shortTermCashIn =  filter shortTerm cashesIn
+    shortTermCashOut = filter shortTerm cashesOut
+    longTermCashIn =   filter longTerm  cashesIn
+    longTermCashOut =  filter longTerm  cashesOut
+
+    cashesInOut = filter paid (cashesIn <> cashesOut)
+    cashFlow = summarizeCashFlow [] -- $ map (fromTransaction) cashesInOut
+    grossRevenue = sumMapFilters _.value [notCancelled] cashesIn
+    discounts = sumMapFilters _.discount [notCancelled] cashesIn
+    costs = sumMapFilters _.value [notCancelled] cashesOut
+    cancellations = sumMapFilters _.value [cancelled] cashesIn
+    interestRates = sumMapFilters _.interestRates [notCancelled] cashesOut
     operatingProfit = grossRevenue - discounts - costs - cancellations
     netRevenue = operatingProfit - interestRates
 
-    receivables = sumMapFilters _.value [notCancelled, past] fsi.cashesIn
-    nonreceived = sumMapFilters _.value [unpaid, past] fsi.cashesIn
+    receivables = sumMapFilters _.value [notCancelled, past] cashesIn
+    nonreceived = sumMapFilters _.value [unpaid, past] cashesIn
     defaultRate = nonreceived /* receivables
     availableBalance = fromMaybe 0.0 $ getLastBalance cashFlow
     inventoryValue = sumMapFilters _.value [] fsi.inventory
-    valuesToReceive = sumMapFilters _.value [unpaid, shortTerm] fsi.cashesIn
+    valuesToReceive = sumMapFilters _.value [unpaid, shortTerm] cashesIn
     currentAssets = inventoryValue + availableBalance + valuesToReceive
-    longTermAssets = sumMapFilters _.value [longTerm] fsi.cashesIn
+    longTermAssets = sumMapFilters _.value [longTerm] cashesIn
     fixedAssets = sumMapFilters (_.value) [] fsi.assets
-    currentLiabilities = sumMapFilters _.value [unpaid, shortTerm] fsi.cashesOut
-    fixedLiabilities = sumMapFilters _.value [unpaid, longTerm] fsi.cashesOut
+    currentLiabilities = sumMapFilters _.value [unpaid, shortTerm] cashesOut
+    fixedLiabilities = sumMapFilters _.value [unpaid, longTerm] cashesOut
     assets = currentAssets + longTermAssets + fixedAssets
     liabilities = currentLiabilities + fixedLiabilities
     equity = assets - liabilities
@@ -129,10 +180,10 @@ financeSummary fsi = let
     generalLiquidity = assets /* liabilities
 
   in FinanceSummaryOutput {
-    shortTermCashIn:  filter shortTerm fsi.cashesIn,
-    shortTermCashOut: filter shortTerm fsi.cashesOut,
-    longTermCashIn:   filter longTerm  fsi.cashesIn,
-    longTermCashOut:  filter longTerm  fsi.cashesOut,
+    shortTermCashIn:  CashArray CashIn shortTermCashIn,
+    shortTermCashOut: CashArray CashOut shortTermCashOut,
+    longTermCashIn:   CashArray CashIn longTermCashIn,
+    longTermCashOut:  CashArray CashOut longTermCashOut,
 
     cashFlow: cashFlow,
     grossRevenue: grossRevenue,
@@ -163,33 +214,27 @@ financeSummary fsi = let
   }
 
 
-transactionsInTest :: Array Transaction
-transactionsInTest = [
-  {id: "", date: "2021-01-01", value: 100.0, discount: 0.2, interestRates: 0.1, status: Paid,      way: CashIn},
-  {id: "", date: "2021-01-02", value: 200.0, discount: 0.2, interestRates: 0.1, status: Paid,      way: CashIn},
-  {id: "", date: "2021-01-03", value: 300.0, discount: 0.2, interestRates: 0.1, status: Cancelled, way: CashIn},
-  {id: "", date: "2021-01-04", value: 400.0, discount: 0.2, interestRates: 0.0, status: Paid,      way: CashIn}
+transactionsInTest :: CashArray
+transactionsInTest = CashArray CashIn [
+  {id: "", date: "2021-01-01", value: 100.0, discount: 0.2, interestRates: 0.1, status: Paid      },
+  {id: "", date: "2021-01-02", value: 200.0, discount: 0.2, interestRates: 0.1, status: Paid      },
+  {id: "", date: "2021-01-03", value: 300.0, discount: 0.2, interestRates: 0.1, status: Cancelled },
+  {id: "", date: "2021-01-04", value: 400.0, discount: 0.2, interestRates: 0.0, status: Paid      }
 ]
 
-transactionsOutTest :: Array Transaction
-transactionsOutTest = [
-  {id: "", date: "2021-01-01", value: 10.0, discount: 0.3, interestRates: 0.7, status: Paid, way: CashOut},
-  {id: "", date: "2021-01-02", value: 20.0, discount: 0.4, interestRates: 0.8, status: Paid, way: CashOut},
-  {id: "", date: "2021-01-03", value: 30.0, discount: 0.5, interestRates: 0.9, status: Paid, way: CashOut},
-  {id: "", date: "2021-01-04", value: 40.0, discount: 0.6, interestRates: 1.0, status: Paid, way: CashOut}
+transactionsOutTest :: CashArray
+transactionsOutTest = CashArray CashOut [
+  {id: "", date: "2021-01-01", value: 10.0, discount: 0.3, interestRates: 0.7, status: Paid},
+  {id: "", date: "2021-01-02", value: 20.0, discount: 0.4, interestRates: 0.8, status: Paid},
+  {id: "", date: "2021-01-03", value: 30.0, discount: 0.5, interestRates: 0.9, status: Paid},
+  {id: "", date: "2021-01-04", value: 40.0, discount: 0.6, interestRates: 1.0, status: Paid}
 ]
-
-cashesInTest :: Array Transaction
-cashesInTest = transactionsInTest
-
-cashesOutTest :: Array Transaction
-cashesOutTest = transactionsOutTest
 
 financeSummaryTest :: FinanceSummaryOutput
-financeSummaryTest = financeSummary {
+financeSummaryTest = financeSummary $ FinanceSummaryInput {
   date: "2021-01-01",
-  cashesIn: cashesInTest,
-  cashesOut: cashesOutTest,
+  cashesIn: transactionsInTest,
+  cashesOut: transactionsOutTest,
   services: [],
   inventory: [],
   assets: []
